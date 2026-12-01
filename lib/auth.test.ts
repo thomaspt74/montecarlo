@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { checkLogin, FailedLogins, LOCK_WINDOW_MS, MAX_FAILED_LOGINS, sameText } from "./auth";
+import { checkLogin, checkLoginDetail, cleanSetting, FailedLogins, LOCK_WINDOW_MS, MAX_FAILED_LOGINS, sameText } from "./auth";
+
+describe("cleanSetting", () => {
+  it("drops spaces, Windows line endings and one pair of surrounding quotes", () => {
+    expect(cleanSetting("  s3cret \r")).toBe("s3cret");
+    expect(cleanSetting('"s3cret"')).toBe("s3cret");
+    expect(cleanSetting("'s3cret'")).toBe("s3cret");
+    expect(cleanSetting("\"s3cret'")).toBe("\"s3cret'");
+    expect(cleanSetting("a\"b\"c")).toBe("a\"b\"c");
+    expect(cleanSetting(undefined)).toBe("");
+  });
+});
 
 const basic = (u: string, p: string) => `Basic ${btoa(`${u}:${p}`)}`;
 
@@ -17,6 +28,29 @@ describe("checkLogin", () => {
     expect(checkLogin("Bearer abc", "thomas", "s3cret")).toBe("missing");
     expect(checkLogin("Basic %%%", "thomas", "s3cret")).toBe("wrong");
     expect(checkLogin(`Basic ${btoa("nocolon")}`, "thomas", "s3cret")).toBe("wrong");
+  });
+
+  it("accepts passwords with non-English letters (browsers send them as UTF-8)", () => {
+    const utf8Basic = (u: string, p: string) => `Basic ${Buffer.from(`${u}:${p}`, "utf8").toString("base64")}`;
+    expect(checkLogin(utf8Basic("thomas", "Pässwörd£2026€"), "thomas", "Pässwörd£2026€")).toBe("ok");
+    expect(checkLogin(utf8Basic("thomas", "Passwörd"), "thomas", "Passwurd")).toBe("wrong");
+  });
+
+  it("ignores stray spaces around the typed user id", () => {
+    expect(checkLogin(basic("thomas ", "s3cret"), "thomas", "s3cret")).toBe("ok");
+  });
+
+  it("says which part was wrong, without the values", () => {
+    expect(checkLoginDetail(basic("someone", "s3cret"), "thomas", "s3cret")).toEqual({
+      result: "wrong",
+      userMatched: false,
+      passwordLengthMatched: true,
+    });
+    expect(checkLoginDetail(basic("thomas", "short"), "thomas", "s3cret!!")).toEqual({
+      result: "wrong",
+      userMatched: true,
+      passwordLengthMatched: false,
+    });
   });
 
   it("compares text of different lengths safely", () => {

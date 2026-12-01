@@ -10,7 +10,7 @@
  */
 import { NextResponse, type NextRequest } from "next/server";
 
-import { checkLogin, FailedLogins } from "@/lib/auth";
+import { checkLoginDetail, cleanSetting, FailedLogins } from "@/lib/auth";
 
 const failed = new FailedLogins();
 
@@ -18,8 +18,8 @@ const ask = () =>
   new NextResponse("Sign in required.", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="Two-Year Forecast", charset="UTF-8"' } });
 
 export function middleware(req: NextRequest) {
-  const user = process.env.APP_USER ?? "";
-  const password = process.env.APP_PASSWORD ?? "";
+  const user = cleanSetting(process.env.APP_USER);
+  const password = cleanSetting(process.env.APP_PASSWORD);
   if (!user || !password) {
     if (process.env.NODE_ENV !== "production") return NextResponse.next();
     return new NextResponse("Login is not set up. Set APP_USER and APP_PASSWORD in the server's .env file and restart.", { status: 503 });
@@ -29,12 +29,19 @@ export function middleware(req: NextRequest) {
   if (failed.locked(address)) {
     return new NextResponse("Too many wrong sign-in attempts. Try again in 15 minutes.", { status: 429, headers: { "Retry-After": "900" } });
   }
-  const result = checkLogin(req.headers.get("authorization"), user, password);
-  if (result === "ok") {
+  const check = checkLoginDetail(req.headers.get("authorization"), user, password);
+  if (check.result === "ok") {
     failed.clear(address);
     return NextResponse.next();
   }
-  if (result === "wrong") failed.fail(address);
+  if (check.result === "wrong") {
+    failed.fail(address);
+    // Shows in `docker logs montecarlo`. Says which part was wrong, never the values.
+    console.warn(
+      `[login] wrong sign-in from ${address}: user id ${check.userMatched ? "matched" : "did NOT match"}, ` +
+        `password ${check.passwordLengthMatched ? "has the right length but differs" : "has a different length than the one in .env"}`,
+    );
+  }
   return ask();
 }
 
