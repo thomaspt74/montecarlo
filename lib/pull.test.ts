@@ -2,9 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fairValue, defaultInputs, runForecast } from "./analyze";
 import { LIVE_QUARTERS, pullSnapshot } from "./pull";
+import { adjustedEpsUsd } from "./snapshot";
 
 /** A fake data provider: answers each endpoint with the field names the live one uses. */
-function fakeProvider(opts: { currency?: string; failPeers?: boolean; split?: boolean } = {}) {
+function fakeProvider(opts: { currency?: string; failPeers?: boolean; split?: boolean; earningsInUsd?: boolean } = {}) {
   const NOW = new Date("2026-11-30T15:00:00Z");
   const qEnd = (i: number) => new Date(Date.UTC(2026, 8 - 3 * i + 1, 0)).toISOString().slice(0, 10); // 2026-09-30, 06-30, …
   const quarters = Array.from({ length: 16 }, (_, i) => i);
@@ -46,10 +47,10 @@ function fakeProvider(opts: { currency?: string; failPeers?: boolean; split?: bo
     "/historical-price-eod/light": () => prices,
     "/earnings": () => [
       { date: "2027-01-28", epsActual: null },
-      { date: "2026-10-28", epsActual: 2.1 },
-      { date: "2026-07-28", epsActual: 2.05 },
-      { date: "2026-04-28", epsActual: 2.0 },
-      { date: "2026-01-28", epsActual: 1.95 },
+      { date: "2026-10-28", epsActual: 2.1 / (opts.earningsInUsd ? 32 : 1) },
+      { date: "2026-07-28", epsActual: 2.05 / (opts.earningsInUsd ? 32 : 1) },
+      { date: "2026-04-28", epsActual: 2.0 / (opts.earningsInUsd ? 32 : 1) },
+      { date: "2026-01-28", epsActual: 1.95 / (opts.earningsInUsd ? 32 : 1) },
     ],
     "/splits": () => (opts.split ? [{ date: "2025-06-02", numerator: 2, denominator: 1 }] : []),
     "/stock-peers": () => {
@@ -125,6 +126,15 @@ describe("pullSnapshot", () => {
     expect(s.quarters[0]!.shares_diluted).toBe(100);
     expect(s.epsByFy![0]!.eps).toBeCloseTo(8.4 / 32, 6);
     expect(s.analyst!.analyst_target_mean).toBe(200);
+    // Earnings feed in the same currency as the statements: converted like them.
+    expect(s.adjustedTtmEps).toBeCloseTo(8.1 / 32, 6);
+  });
+
+  it("does not convert analyst-adjusted EPS twice when the earnings feed already sends US dollars (TSM)", async () => {
+    const fake = fakeProvider({ currency: "TWD", earningsInUsd: true });
+    vi.stubGlobal("fetch", fake.fetchImpl);
+    const s = await pullSnapshot("TEST", "KEY", fake.NOW);
+    expect(s.adjustedTtmEps).toBeCloseTo(8.1 / 32, 3);
   });
 
   it("marks the symbol unsupported when there is no exchange rate for its currency", async () => {
@@ -153,5 +163,15 @@ describe("pullSnapshot", () => {
     const fv = fairValue(s)!;
     expect(fv.rows.find((r) => r.method === "pe_vs_peers")!.fair_mid).toBeNull();
     expect(fv.aggregate.mid).toBeGreaterThan(0);
+  });
+});
+
+describe("adjustedEpsUsd", () => {
+  it("keeps whichever reading lands near the reported EPS in dollars", () => {
+    expect(adjustedEpsUsd(15, 1 / 32, 14.94)).toBe(15); // already dollars
+    expect(adjustedEpsUsd(480, 1 / 32, 14.94)).toBeCloseTo(15, 6); // home currency → converted
+    expect(adjustedEpsUsd(480, 1 / 32, null)).toBeCloseTo(15, 6); // nothing to compare: convert like the statements
+    expect(adjustedEpsUsd(5, 1, 4.9)).toBe(5); // US reporter: untouched
+    expect(adjustedEpsUsd(null, 1 / 32, 14.94)).toBeNull();
   });
 });

@@ -58,6 +58,27 @@ export interface SnapshotExtras {
   now: Date;
 }
 
+/**
+ * Analyst-adjusted trailing EPS in US dollars. The earnings feed does not say its currency: for some foreign
+ * companies listed in the US (TSM, for one) it already reports US dollars per US share while the statements are
+ * in the home currency. Of the two readings (as sent, or converted like the statements) take the one nearer the
+ * reported EPS, which is already in dollars; adjusted and reported EPS differ by far less than an exchange rate.
+ * With no reported EPS to compare against, convert like the statements. PURE, exported for tests.
+ */
+/** Sum of the latest four quarters' diluted EPS (already in dollars); null unless all four are there. */
+function reportedTtmEps(quarters: SnapshotQuarter[]): number | null {
+  const last4 = quarters.slice(0, 4).map((q) => q.eps_diluted);
+  return last4.length === 4 && last4.every((v) => v != null && Number.isFinite(v)) ? last4.reduce<number>((a, v) => a + (v as number), 0) : null;
+}
+
+export function adjustedEpsUsd(raw: number | null | undefined, fx: number, reportedTtmUsd: number | null): number | null {
+  const converted = scaleAmount(raw ?? null, fx);
+  if (raw == null || !Number.isFinite(raw) || raw <= 0 || fx === 1) return converted;
+  if (reportedTtmUsd == null || !(reportedTtmUsd > 0) || converted == null || !(converted > 0)) return converted;
+  const off = (v: number) => Math.abs(Math.log(v / reportedTtmUsd));
+  return off(raw) < off(converted) ? raw : converted;
+}
+
 export function buildSnapshot(symbol: string, raw: RawPull, extras: SnapshotExtras): Snapshot {
   const upper = symbol.trim().toUpperCase();
   const currency = latestReportedCurrency(raw.income);
@@ -138,7 +159,7 @@ export function buildSnapshot(symbol: string, raw: RawPull, extras: SnapshotExtr
     quarters,
     analyst,
     epsByFy,
-    adjustedTtmEps: scaleAmount(raw.adjustedTtm?.eps ?? null, scale),
+    adjustedTtmEps: adjustedEpsUsd(raw.adjustedTtm?.eps, scale, reportedTtmEps(quarters)),
     nextEarningsDate: raw.nextEarningsDate,
     priceHistory,
     currentPrice,
