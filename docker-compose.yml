@@ -1,4 +1,10 @@
-# docker compose --env-file .env up -d --build
+# LOCAL / standalone use only. Reachable from this machine only (127.0.0.1), plain http.
+#   docker compose --env-file .env up -d --build   →  http://localhost:3100
+#
+# PRODUCTION does not use this file. On the VPS the service is defined in
+# OptionJournal's infra/docker-compose.yml (repo thomaspt74/optionjournal),
+# behind the same Traefik + Let's Encrypt as OptionJournal, at
+# https://montecarlo.srv898019.hstgr.cloud. Run `docker compose` from /root there.
 services:
   montecarlo:
     build: .
@@ -6,4 +12,4 @@ services:
     restart: unless-stopped
     env_file: .env
     ports:
-      - "${HOST_PORT:-3100}:3000"
+      - "127.0.0.1:${HOST_PORT:-3100}:3000"

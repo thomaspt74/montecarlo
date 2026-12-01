@@ -17,11 +17,30 @@ Symbol `DEMO` (or the "Try the sample" button) loads an invented company and mak
 
 ## Run it
 
+### Production (the VPS, HTTPS)
+
+Served at **https://montecarlo.srv898019.hstgr.cloud**, the same way as OptionJournal: the `montecarlo` service lives in
+OptionJournal's `infra/docker-compose.yml` and sits behind the shared Traefik proxy, which obtains the HTTPS certificate
+automatically. No port is published on the server.
+
 ```bash
-cp .env.example .env      # put FMP_API_KEY, APP_USER and APP_PASSWORD in it
-docker compose --env-file .env up -d --build
-# open http://<server>:3100
+# first time
+git clone https://github.com/thomaspt74/montecarlo /root/montecarlo
+cd /root/montecarlo && cp .env.example .env     # set FMP_API_KEY, APP_USER, APP_PASSWORD
+# every deploy
+cd /root/montecarlo && git pull origin main
+cd /root && docker compose up -d --build montecarlo
+docker logs montecarlo --tail 50
 ```
+
+### Local
+
+```bash
+cp .env.example .env
+docker compose --env-file .env up -d --build     # http://localhost:3100, this machine only
+```
+
+Or without Docker: `npm install`, `npm run dev`, `npm test`.
 
 Settings (in `.env`):
 
@@ -29,13 +48,9 @@ Settings (in `.env`):
 |---|---|---|
 | `FMP_API_KEY` | yes | Financial Modeling Prep key. Stays on the server. |
 | `APP_USER`, `APP_PASSWORD` | yes | The one login for the site. In production the site stays closed (error 503) until both are set. Ten wrong attempts from one address lock it out for 15 minutes. |
-| `HOST_PORT` | no | Port on the server (default 3100). |
+| `HOST_PORT` | no | Local port (default 3100). Not used in production. |
 
 Each pull costs about 20 provider calls (11 company feeds, a peer list, and up to 8 peers).
-
-On the public internet, put it behind HTTPS (for example a Caddy or nginx reverse proxy with a certificate). Without HTTPS the login travels unencrypted.
-
-For development: `npm install`, `npm run dev`, `npm test`.
 
 ## Where the calculations come from
 

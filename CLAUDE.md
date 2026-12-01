@@ -4,7 +4,7 @@ Standalone tool, separate from OptionJournal: pull a stock's fundamentals live f
 
 ## Stack
 
-Next.js 15 (App Router), TypeScript strict, Tailwind. One page (`app/page.tsx` → `components/console.tsx`) and one endpoint (`POST /api/pull`). Every calculation runs in the browser from the snapshot the endpoint returns. Deployed as its own Docker container (`docker-compose.yml`, host port 3100).
+Next.js 15 (App Router), TypeScript strict, Tailwind. One page (`app/page.tsx` → `components/console.tsx`) and one endpoint (`POST /api/pull`). Every calculation runs in the browser from the snapshot the endpoint returns. Production: the `montecarlo` service in OptionJournal's `infra/docker-compose.yml` (repo `thomaspt74/optionjournal`), behind the shared Traefik proxy at `https://montecarlo.srv898019.hstgr.cloud`; deploy with `cd /root && docker compose up -d --build montecarlo`. The `docker-compose.yml` in this repo is for local use only.
 
 ## Rules
 
@@ -20,5 +20,5 @@ Next.js 15 (App Router), TypeScript strict, Tailwind. One page (`app/page.tsx` �
 After every change, without waiting to be asked:
 
 1. Merge into `main` and push it to GitHub.
-2. Give Cursor deploy instructions: pull `main` (name the expected commit), rebuild and redeploy the Docker container, check the logs.
+2. Give Cursor deploy instructions: pull `main` in `/root/montecarlo` (name the expected commit), `cd /root && docker compose up -d --build montecarlo`, check the logs.
 3. Give UAT testing steps: numbered, click-by-click steps on the live site with the exact values the owner should see.
