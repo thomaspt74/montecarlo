@@ -15,6 +15,14 @@ export const DEFAULT_RISK_FREE_RATE = 0.0425;
 
 const ER_API = "https://open.er-api.com/v6/latest/USD";
 
+/**
+ * Quarters asked for per statement. OptionJournal asks for 16 but keeps older
+ * quarters in its database, so its P/E history grows to 5 years; with no
+ * database this tool asks for 24 at once (5 years of trailing-12-month P/E
+ * needs 20 + 3 quarters). Same number of provider calls.
+ */
+export const LIVE_QUARTERS = 24;
+
 let rateCache: { rate: number; at: number } | null = null;
 
 async function riskFreeRate(): Promise<{ rate: number; live: boolean }> {
@@ -54,7 +62,7 @@ export async function pullSnapshot(symbol: string, apiKey: string, now: Date = n
   const upper = symbol.trim().toUpperCase();
   const peerWarnings: string[] = [];
   const [raw, peers, rf] = await Promise.all([
-    pullRaw(upper, { apiKey, now }),
+    pullRaw(upper, { apiKey, now, quartersDepth: LIVE_QUARTERS }),
     fetchPeerMetrics(upper, { apiKey }).catch((err): PeerMetric[] => {
       peerWarnings.push(`stock-peers: ${err instanceof Error ? err.message : String(err)}`);
       return [];

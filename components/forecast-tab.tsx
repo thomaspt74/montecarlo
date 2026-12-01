@@ -193,7 +193,7 @@ function Results({ snapshot, fair, forecast, stale }: { snapshot: Snapshot; fair
         </table>
         <p className="muted mt-2 text-xs">
           Target = (bear + 4 × base + bull) ÷ 6. EPS here is on the reported basis of the P/E{o.epsBasisRatio != null && o.epsBasisRatio < 1 ? ` (analyst estimates × ${o.epsBasisRatio.toFixed(2)})` : ""}.
-          {q ? <> Plan price, a buying level {Math.round(q.discountRate * 100)}% under the target: <span className="num text-[#e6edf5]">{usd(q.discountPrice)}</span>.</> : null}
+          {q ? <> Plan price, a buying level {Number((q.discountRate * 100).toFixed(1))}% under the target: <span className="num text-[#e6edf5]">{usd(q.discountPrice)}</span>.</> : null}
         </p>
       </div>
 
@@ -214,7 +214,7 @@ function Results({ snapshot, fair, forecast, stale }: { snapshot: Snapshot; fair
             <Source name="Analysts" horizon="1 year" low={a?.analyst_target_low} mid={a?.analyst_target_mean} high={a?.analyst_target_high} what={`Published price targets${a?.analyst_count ? ` (${a.analyst_count})` : ""}`} />
             <Source name="Outlook" horizon="2 years" low={bear.price} mid={base.price} high={bull.price} what="Earnings × P/E, simulated" />
             <Source name="2-year target" horizon="2 years" low={q?.bandLow} mid={q?.target} high={q?.bandHigh} what="Weighted average of the three cases" lead />
-            <Source name="Range" horizon="2 years" low={forecast.range?.p10} mid={forecast.range?.p50} high={forecast.range?.p90} what={`Around the target, from the stock's ${share(forecast.vol)} yearly volatility`} />
+            <Source name="Range" horizon="2 years" low={forecast.range?.p10} mid={forecast.quote?.target ?? forecast.range?.p50} high={forecast.range?.p90} what={`Around the target, from the stock's ${share(forecast.vol)} yearly volatility`} />
             <Source name="Fair value" horizon="Today" low={fair?.aggregate.low} mid={fair?.aggregate.mid} high={fair?.aggregate.high} what="Blend of valuation methods; worth now, not a forecast" />
           </tbody>
         </table>

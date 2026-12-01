@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fairValue, defaultInputs, runForecast } from "./analyze";
-import { pullSnapshot } from "./pull";
+import { LIVE_QUARTERS, pullSnapshot } from "./pull";
 
 /** A fake data provider: answers each endpoint with the field names the live one uses. */
 function fakeProvider(opts: { currency?: string; failPeers?: boolean; split?: boolean } = {}) {
@@ -59,12 +59,14 @@ function fakeProvider(opts: { currency?: string; failPeers?: boolean; split?: bo
     "/ratios-ttm": (q) => [{ priceToEarningsRatioTTM: 20 + Number(q.get("symbol")!.slice(1)) * 2, priceToSalesRatioTTM: 5, priceToBookRatioTTM: 4, enterpriseValueMultipleTTM: 15 }],
   };
   const calls: string[] = [];
+  const limits: Record<string, string | null> = {};
   const fetchImpl = vi.fn(async (input: string | URL | Request) => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
     if (url.hostname === "fred.stlouisfed.org") return new Response("observation_date,DTB3\n2026-11-27,4.10\n");
     if (url.hostname === "open.er-api.com") return Response.json({ result: "success", rates: { TWD: 32, EUR: 0.9 } });
     const path = url.pathname.replace("/stable", "");
     calls.push(path);
+    limits[path] = url.searchParams.get("limit");
     expect(url.searchParams.get("apikey")).toBe("KEY");
     const handler = byPath[path];
     if (!handler) return new Response("not found", { status: 404 });
@@ -74,7 +76,7 @@ function fakeProvider(opts: { currency?: string; failPeers?: boolean; split?: bo
       return new Response("fail", { status: 403 });
     }
   });
-  return { NOW, fetchImpl, calls };
+  return { NOW, fetchImpl, calls, limits };
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -90,6 +92,8 @@ describe("pullSnapshot", () => {
     expect(s.unsupported).toBeNull();
     expect(s.errors).toEqual([]);
     expect(s.quarters).toHaveLength(16);
+    // Asks for 24 quarters per statement so the own-P/E history can reach 5 years without a database.
+    for (const feed of ["/income-statement", "/cash-flow-statement", "/balance-sheet-statement"]) expect(fake.limits[feed]).toBe(String(LIVE_QUARTERS));
     expect(s.quarters[0]).toMatchObject({ period_end: "2026-09-30", revenue: 1000, gross_profit: 600, eps_diluted: 2, free_cash_flow: 190, cash: 900, total_debt: 300, stock_based_comp: 10, shares_diluted: 100 });
     expect(s.quarters.find((q) => q.period_end === "2025-12-31")!.is_fiscal_year_end).toBe(true);
     expect(s.currentPrice).toBeGreaterThan(0);

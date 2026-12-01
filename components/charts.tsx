@@ -1,4 +1,4 @@
-import { BRAND, DESTRUCTIVE, SUCCESS, WARNING, usd } from "./format";
+import { BRAND, DESTRUCTIVE, WARNING, usd } from "./format";
 
 const AXIS = "#6f8198";
 const MONO = "JetBrains Mono, ui-monospace, Menlo, monospace";
@@ -96,7 +96,10 @@ export interface FanDatum {
   p90: number;
 }
 
-/** Month-by-month price bands: 10th–90th (light), 25th–75th (darker), median line, today's price. */
+/**
+ * Month-by-month price bands: 10th–90th (light), 25th–75th (darker), median line, today's price.
+ * Only the target is labelled at the end: the 10th / 90th figures are on the chart below it, from one simulation.
+ */
 export function FanChart({ fan, spot, target }: { fan: FanDatum[]; spot: number; target: number }) {
   const W = 1160, H = 300, L = 56, R = 86, T = 12, B = 26;
   const lo = Math.min(...fan.map((f) => f.p10), spot);
@@ -129,9 +132,7 @@ export function FanChart({ fan, spot, target }: { fan: FanDatum[]; spot: number;
       <path d={line} fill="none" stroke={BRAND} strokeWidth="2" />
       <line x1={L} x2={W - R} y1={Y(spot)} y2={Y(spot)} stroke={WARNING} strokeDasharray="4 4" />
       <text x={L + 6} y={Y(spot) - 5} fill={WARNING} fontSize="11" fontFamily={MONO}>today {usd(spot, 0)}</text>
-      {end(last.p90, "90th", SUCCESS)}
       {end(target, "target", BRAND)}
-      {end(last.p10, "10th", DESTRUCTIVE)}
     </svg>
   );
 }
