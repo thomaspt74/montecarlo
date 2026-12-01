@@ -1,0 +1,30 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --brand: 171 77% 64%;
+  --success: 142 71% 65%;
+  --destructive: 0 91% 75%;
+  --warning: 45 96% 64%;
+}
+html { color-scheme: dark; background: #0c1f38; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: #e6edf5;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: linear-gradient(180deg, #061222, #0c1f38 900px) no-repeat #0c1f38;
+}
+.card-solid { background: hsl(215 38% 14%); border: 1px solid hsl(215 30% 22%); }
+.card-glow { background: hsl(215 38% 14%); border: 1px solid hsl(var(--brand)); box-shadow: 0 0 24px hsl(var(--brand) / 0.13); }
+.lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.7px; color: #8fa1b8; font-weight: 600; }
+.muted { color: #8fa1b8; }
+.num { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.field { background: #0a1a2f; border: 1px solid hsl(215 30% 26%); border-radius: 6px; color: #e6edf5; padding: 4px 8px; }
+.field:focus { outline: none; border-color: hsl(var(--brand)); }
+.field.changed { border-color: hsl(var(--warning)); }
+.btn { border-radius: 8px; padding: 8px 16px; font-size: 13px; font-weight: 600; border: 1px solid hsl(215 30% 30%); color: #e6edf5; background: transparent; }
+.btn:hover { border-color: hsl(215 30% 45%); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-teal { background: hsl(var(--brand)); color: #06221f; border-color: hsl(var(--brand)); }

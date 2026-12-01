@@ -1,0 +1,9 @@
+# docker compose --env-file .env up -d --build
+services:
+  montecarlo:
+    build: .
+    container_name: montecarlo
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "${HOST_PORT:-3100}:3000"
