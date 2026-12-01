@@ -1,27 +1,41 @@
 /**
- * Optional shared password. When APP_PASSWORD is set, every page and API
- * call asks for it (browser sign-in box, any user name). When it is not
- * set, the site is open.
+ * Site login: one fixed user id and password (APP_USER / APP_PASSWORD in the
+ * server's .env). Every page and API call needs it; the browser shows its
+ * own sign-in box.
+ *
+ * - Production with no login configured: the site stays closed (503), so it
+ *   can never be put on the internet open by accident.
+ * - Development (npm run dev) with no login configured: open.
+ * - Ten wrong attempts from one address inside 15 minutes lock that address out.
  */
 import { NextResponse, type NextRequest } from "next/server";
 
+import { checkLogin, FailedLogins } from "@/lib/auth";
+
+const failed = new FailedLogins();
+
+const ask = () =>
+  new NextResponse("Sign in required.", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="Two-Year Forecast", charset="UTF-8"' } });
+
 export function middleware(req: NextRequest) {
-  const password = process.env.APP_PASSWORD;
-  if (!password) return NextResponse.next();
-  const header = req.headers.get("authorization") ?? "";
-  if (header.startsWith("Basic ")) {
-    try {
-      const decoded = atob(header.slice(6));
-      const given = decoded.slice(decoded.indexOf(":") + 1);
-      if (given === password) return NextResponse.next();
-    } catch {
-      // bad header: ask again
-    }
+  const user = process.env.APP_USER ?? "";
+  const password = process.env.APP_PASSWORD ?? "";
+  if (!user || !password) {
+    if (process.env.NODE_ENV !== "production") return NextResponse.next();
+    return new NextResponse("Login is not set up. Set APP_USER and APP_PASSWORD in the server's .env file and restart.", { status: 503 });
   }
-  return new NextResponse("Password required.", {
-    status: 401,
-    headers: { "WWW-Authenticate": 'Basic realm="Two-Year Forecast"' },
-  });
+
+  const address = (req.headers.get("x-forwarded-for") ?? "").split(",")[0]!.trim() || "unknown";
+  if (failed.locked(address)) {
+    return new NextResponse("Too many wrong sign-in attempts. Try again in 15 minutes.", { status: 429, headers: { "Retry-After": "900" } });
+  }
+  const result = checkLogin(req.headers.get("authorization"), user, password);
+  if (result === "ok") {
+    failed.clear(address);
+    return NextResponse.next();
+  }
+  if (result === "wrong") failed.fail(address);
+  return ask();
 }
 
 export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };

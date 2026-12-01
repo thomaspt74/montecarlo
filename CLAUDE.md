@@ -1,6 +1,6 @@
 # Two-Year Forecast (repo: montecarlo)
 
-Standalone tool, separate from OptionJournal: pull a stock's fundamentals live from FMP, show fair value today, and simulate a 2-year forecast with a risk view. No database, no accounts. Phase 1 covers stocks only; crypto and machine learning are later phases.
+Standalone tool, separate from OptionJournal: pull a stock's fundamentals live from FMP, show fair value today, and simulate a 2-year forecast with a risk view. No database. One fixed login for the whole site (`APP_USER` / `APP_PASSWORD` in the server's `.env`, enforced in `middleware.ts`; never written in source code). Phase 1 covers stocks only; crypto and machine learning are later phases.
 
 ## Stack
 

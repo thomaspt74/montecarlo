@@ -2,7 +2,7 @@
 
 A small standalone tool: pull a US-listed company's fundamentals, value it today, and simulate where the price could be in two years.
 
-It has no database and no accounts. Each pull goes live to the data provider (Financial Modeling Prep) and nothing is saved.
+It has no database. One fixed login (user id and password in the server's `.env`) protects the whole site. Each pull goes live to the data provider (Financial Modeling Prep) and nothing is saved.
 
 ## What it shows
 
@@ -18,7 +18,7 @@ Symbol `DEMO` (or the "Try the sample" button) loads an invented company and mak
 ## Run it
 
 ```bash
-cp .env.example .env      # put your FMP_API_KEY in it
+cp .env.example .env      # put FMP_API_KEY, APP_USER and APP_PASSWORD in it
 docker compose --env-file .env up -d --build
 # open http://<server>:3100
 ```
@@ -28,10 +28,12 @@ Settings (in `.env`):
 | Name | Needed | Meaning |
 |---|---|---|
 | `FMP_API_KEY` | yes | Financial Modeling Prep key. Stays on the server. |
-| `APP_PASSWORD` | no | When set, the site asks for this password (any user name). |
+| `APP_USER`, `APP_PASSWORD` | yes | The one login for the site. In production the site stays closed (error 503) until both are set. Ten wrong attempts from one address lock it out for 15 minutes. |
 | `HOST_PORT` | no | Port on the server (default 3100). |
 
 Each pull costs about 20 provider calls (11 company feeds, a peer list, and up to 8 peers).
+
+On the public internet, put it behind HTTPS (for example a Caddy or nginx reverse proxy with a certificate). Without HTTPS the login travels unencrypted.
 
 For development: `npm install`, `npm run dev`, `npm test`.
 
